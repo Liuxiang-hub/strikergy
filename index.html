@@ -137,7 +137,7 @@ figure{margin-top:30px}figure img,figure video,.two video{display:block;width:10
 <button id="snd" type="button" aria-pressed="false">音乐：关</button>
 <audio id="bgm" loop preload="auto" src="a/bgm.mp3?v=63b3708e"></audio>
 <button id="btn" type="button">跳过</button></main>
-<script type="application/json" id="sprites">{"about": {"src": "a/obj_company.webp?v=b1986052", "w": 393, "h": 563, "n": 13, "ax": 0.49872773536895676, "ay": 0.955, "k": 1.22, "max": 15}, "tech": {"src": "a/obj_computer.webp?v=3fe0bf42", "w": 622, "h": 545, "n": 13, "ax": 0.4903536977491961, "ay": 0.9550000000000001, "k": 0.8635884244372992, "max": 15}, "robots": {"src": "a/obj_robot.webp?v=3b4369c9", "w": 472, "h": 516, "n": 13, "ax": 0.5169491525423728, "ay": 0.6450719822812846, "k": 1.12, "max": 15}, "videos": {"src": "a/obj_camera.webp?v=41009a0e", "w": 613, "h": 583, "n": 13, "ax": 0.5008156606851549, "ay": 0.955, "k": 0.94, "max": 15}, "honors": {"src": "a/obj_trophy.webp?v=832fa2eb", "w": 402, "h": 525, "n": 13, "ax": 0.5, "ay": 0.955, "k": 1.02, "max": 15}, "contact": {"src": "a/obj_mailbox.webp?v=feebf884", "w": 472, "h": 568, "n": 13, "ax": 0.3813559322033898, "ay": 0.9549999999999998, "k": 1.12, "max": 15}}</script>
+<script type="application/json" id="sprites">{"about": {"src": "a/obj_company.webp?v=b1986052", "w": 393, "h": 563, "n": 13, "ax": 0.49872773536895676, "ay": 0.955, "k": 1.22, "max": 15, "dw": 197, "dh": 282, "bx": 0.19375, "by": 0.103125, "sc": 0.0015625, "el": 8, "dep": "a/obj_company_d.webp?v=030dc32c"}, "tech": {"src": "a/obj_computer.webp?v=3fe0bf42", "w": 622, "h": 545, "n": 13, "ax": 0.4903536977491961, "ay": 0.9550000000000001, "k": 0.8635884244372992, "max": 15, "dw": 311, "dh": 273, "bx": 0.0234375, "by": 0.121875, "sc": 0.0015625, "el": 14, "dep": "a/obj_computer_d.webp?v=b5475404"}, "robots": {"src": "a/obj_robot.webp?v=3b4369c9", "w": 472, "h": 516, "n": 13, "ax": 0.5169491525423728, "ay": 0.6450719822812846, "k": 1.12, "max": 15, "dw": 236, "dh": 258, "bx": 0.11875, "by": 0.171875, "sc": 0.0015625, "el": 6, "dep": "a/obj_robot_d.webp?v=af0c9490"}, "videos": {"src": "a/obj_camera.webp?v=41009a0e", "w": 613, "h": 583, "n": 13, "ax": 0.5008156606851549, "ay": 0.955, "k": 0.94, "max": 15, "dw": 307, "dh": 292, "bx": 0.0203125, "by": 0.0890625, "sc": 0.0015625, "el": 9, "dep": "a/obj_camera_d.webp?v=320fad35"}, "honors": {"src": "a/obj_trophy.webp?v=832fa2eb", "w": 402, "h": 525, "n": 13, "ax": 0.5, "ay": 0.955, "k": 1.02, "max": 15, "dw": 201, "dh": 263, "bx": 0.1859375, "by": 0.1296875, "sc": 0.0015625, "el": 7, "dep": "a/obj_trophy_d.webp?v=2a11f411"}, "contact": {"src": "a/obj_mailbox.webp?v=feebf884", "w": 472, "h": 568, "n": 13, "ax": 0.3813559322033898, "ay": 0.9549999999999998, "k": 1.12, "max": 15, "dw": 236, "dh": 284, "bx": 0.21875, "by": 0.1125, "sc": 0.0015625, "el": 12, "dep": "a/obj_mailbox_d.webp?v=02e17722"}}</script>
 <script>
 'use strict';
 (()=>{
@@ -589,12 +589,34 @@ function stepTweens(){for(const[id,t]of tw){if(clock<t.t0)continue;if(t.a===null
 const mouse={x:0,y:0,sx:0};addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth*2-1;mouse.y=e.clientY/innerHeight*2-1},{passive:true});
 const O=MODS.map((id,i)=>{const s=SPR[id],el=$(`.obj[data-id=${id}]`),c=$('canvas',el),im=new Image();c.width=s.w;c.height=s.h;
  const o={id,i,s,el,c,x2:c.getContext('2d'),im,lift:$('.lift',el),lab:$('.lab',el),sh:$('.sh',el),e:0,k:0,ox:0,hv:0,h:0,yaw:0,ph:i*1.7,last:-9,ready:false};
- im.onload=()=>{o.ready=true;o.last=-9};im.src=s.src;
+ const rd=()=>{o.ready=true;o.last=-9;o.lf=-1};im.src=s.src;
+ if(s.dep){o.dm=new Image();o.dm.src=s.dep;Promise.allSettled([im.decode(),o.dm.decode()]).then(rd)}else im.onload=rd;
  el.onpointerenter=e=>{if(e.pointerType==='mouse')o.hv=1,markNav(id)};el.onpointerleave=()=>{o.hv=0;markNav(state)};
  el.onfocus=()=>{if(el.matches(':focus-visible'))o.hv=1,markNav(id)};el.onblur=()=>{o.hv=0;markNav(state)};
  el.onclick=()=>{if(!dragged)go(state===id?'planet':id)};return o});
-function draw(o){const n=o.s.n,f=Math.max(0,Math.min(n-1.001,(o.yaw/o.s.max+1)/2*(n-1)));if(!o.ready||Math.abs(f-o.last)<.03)return;o.last=f;const a=f|0,b=f-a,x=o.x2,{w,h}=o.s;
- x.clearRect(0,0,w,h);x.globalAlpha=1;x.drawImage(o.im,a*w,0,w,h,0,0,w,h);if(b>.03){x.globalAlpha=b;x.drawImage(o.im,(a+1)*w,0,w,h,0,0,w,h)}}
+/* 相邻两张渲染图之间的角度：按深度把每个点转到目标角度再衔接，不做半透明叠加 */
+const WP=(()=>{try{const c=document.createElement('canvas'),g=c.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,preserveDrawingBuffer:true});if(!g)return null;
+ const V=`#version 300 es
+out vec2 u;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);u=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`,F=`#version 300 es
+precision highp float;in vec2 u;out vec4 o;uniform sampler2D A,B,Da,Db;uniform vec4 bb;uniform vec3 ax;uniform float fa,fb,m;const float D=85./36.;
+vec2 P(vec2 t){vec2 q=bb.xy+t*bb.zw;return vec2(q.x-.5,.5-q.y);}vec2 U(vec2 p){return(vec2(p.x+.5,.5-p.y)-bb.xy)/bb.zw;}
+vec4 W(sampler2D I,sampler2D Z,float f){vec2 p=P(u),q=p;float c=cos(f),s=sin(f);for(int i=0;i<4;i++){float z=texture(Z,U(q)).r-.5;vec3 Q=vec3(q*(D-z)/D,z);vec3 R=Q*c+cross(ax,Q)*s+ax*dot(ax,Q)*(1.-c);q+=p-R.xy*D/(D-R.z);}
+vec2 t=U(q);vec2 e=step(vec2(0),t)*step(t,vec2(1));return texture(I,t)*e.x*e.y;}
+void main(){o=mix(W(A,Da,fa),W(B,Db,fb),smoothstep(.25,.75,m));}`;
+ const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,V],[g.FRAGMENT_SHADER,F]]){const h=g.createShader(t);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw g.getShaderInfoLog(h);g.attachShader(p,h)}
+ g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw g.getProgramInfoLog(p);g.useProgram(p);g.bindVertexArray(g.createVertexArray());g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);g.disable(g.BLEND);
+ const L=n=>g.getUniformLocation(p,n);['A','B','Da','Db'].forEach((n,i)=>g.uniform1i(L(n),i));const sc=document.createElement('canvas'),sx=sc.getContext('2d',{willReadFrequently:false});
+ const up=(im,i,w,h)=>{sc.width=w;sc.height=h;sx.drawImage(im,i*w,0,w,h,0,0,w,h);const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,sc);for(const[k,v]of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,v);return t};
+ c.width=c.height=640;c.addEventListener('webglcontextlost',()=>{W.dead=true});
+ const W={dead:false,draw(o,a,b){const s=o.s,T=o.tx||(o.tx=new Map());g.activeTexture(g.TEXTURE7);
+  for(const i of[a,a+1])if(!T.has(i))T.set(i,[up(o.im,i,s.w,s.h),up(o.dm,i,s.dw,s.dh)]);
+  if(T.size>4)for(const i of T.keys())if(i<a-1||i>a+2){T.get(i).forEach(t=>g.deleteTexture(t));T.delete(i)}
+  [T.get(a)[0],T.get(a+1)[0],T.get(a)[1],T.get(a+1)[1]].forEach((t,i)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,t)});
+  const st=2*s.max/(s.n-1)*Math.PI/180,e=s.el*Math.PI/180;g.viewport(0,640-s.h,s.w,s.h);g.uniform4f(L('bb'),s.bx,s.by,s.w*s.sc,s.h*s.sc);g.uniform3f(L('ax'),0,Math.cos(e),Math.sin(e));g.uniform1f(L('fa'),b*st);g.uniform1f(L('fb'),(b-1)*st);g.uniform1f(L('m'),b);g.drawArrays(g.TRIANGLES,0,3);
+  o.x2.clearRect(0,0,s.w,s.h);o.x2.drawImage(c,0,0,s.w,s.h,0,0,s.w,s.h)}};return W}catch(e){console.warn('warp',e);return null}})();
+function draw(o){const n=o.s.n,f=Math.max(0,Math.min(n-1.001,(o.yaw/o.s.max+1)/2*(n-1)));if(!o.ready||Math.abs(f-o.last)<.012)return;const{w,h}=o.s;
+ if(WP&&!WP.dead&&o.dm&&o.dm.naturalWidth){o.last=f;WP.draw(o,f|0,f-(f|0));return}
+ const a=Math.round(f);if(a===o.lf)return;o.last=f;o.lf=a;o.x2.clearRect(0,0,w,h);o.x2.drawImage(o.im,a*w,0,w,h,0,0,w,h)}
 const GAP=()=>tall()?24:19.6;
 const tall=()=>innerWidth<innerHeight*.85;
 function place(){const g=SK.geo;if(!g.r)return;const W=g.w,H=g.h,P=tall(),gap=GAP(),S=P?W*.40:Math.min(H*.27,W*.152);
@@ -679,6 +701,7 @@ const first=e=>{if(e.target.closest&&e.target.closest('#snd')){off();return}off(
 addEventListener('click',first,true);addEventListener('keydown',first,true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)bgm.pause();else if(snd.getAttribute('aria-pressed')==='true')bgm.play().catch(()=>{})});
 $$('.panel video[controls]').forEach(v=>v.addEventListener('volumechange',()=>{if(!v.muted&&snd.getAttribute('aria-pressed')==='true')music(false)}));
+SK._objs=O;SK._draw=draw;
 /* ---------- 主循环回调 ---------- */
 SK.step=dt=>{clock+=dt;stepTweens();if(spinning){const d=spinT-V.spin;V.spin+=d*(1-Math.exp(-dt*7));if(Math.abs(d)<.0004&&!drag){V.spin=spinT;spinning=false}}place();const e=SK.T>=SK.TEND?'重播':'跳过';if(btn.textContent!==e)btn.textContent=e;hint.classList.toggle('in',state==='space'&&SK.T>=9.4)};
 SK.go=go;html.dataset.s='space';html.dataset.kind='space';
