@@ -319,17 +319,19 @@ void main(){float H=uRes.y;vec2 px=v*uRes;vec2 p=(v-.5)*vec2(uRes.x/H,1.);
  c+=stars(px,9.*k,.10+.34*band*cl,.16,.62*k)*ext;
  o=vec4(c,1);}`;
 const BGD=`#version 300 es
-precision highp float;precision highp int;in vec2 v;out vec4 o;uniform sampler2D uTex;uniform float uZ,uT,uAsp,uPan;uniform vec2 uRes;uniform vec4 uBH;${HASH}
-// 黑洞：逐步积分光线在史瓦西时空里的弯曲，算出吸积盘和黑影；返回盘的光和背景透过率
-vec4 hole(vec2 q){vec3 p=vec3(q,14.),v=vec3(0,0,-1),c=vec3(0);vec3 h=cross(p,v);float h2=dot(h,h),tr=1.;
- const vec3 n=normalize(vec3(.20,.97,.20));vec3 a1=normalize(cross(n,vec3(0,0,1))),a2=cross(n,a1);
- for(int i=0;i<110;i++){float r=length(p);if(r<1.02){tr=0.;break;}if(r>15.&&p.z<0.)break;float dt=clamp(r*.085,.03,.9);
-  vec3 p0=p;v+=-1.5*h2*p/pow(r,5.)*dt;p+=v*dt;float s0=dot(p0,n),s1=dot(p,n);
-  if(s0*s1<0.){vec3 x=mix(p0,p,s0/(s0-s1));float R=length(x);if(R>2.7&&R<8.2){float th=atan(dot(x,a2),dot(x,a1)),w=th-uT*2.6*pow(3./R,1.5);
-   vec3 k=vec3(cos(w)*R,sin(w)*R,R*2.6);float g=.55+.75*fbm(k*.75,3)+.35*vn(vec3(R*5.,2.,7.));g=max(g,.05);
-   float e=smoothstep(2.7,3.3,R)*smoothstep(8.2,4.2,R);vec3 vel=normalize(cross(n,x))*.52/sqrt(R/3.);float D=pow(1./(1.+dot(vel,normalize(v))),3.);
-   float I=e*g*D*pow(3./R,1.7);c+=tr*mix(vec3(1.,.42,.13),vec3(1.,.86,.66),clamp(I*.9,0.,1.))*I*1.5;tr*=1.-.8*clamp(e*g,0.,1.);}}}
- return vec4(c,tr);}
+precision highp float;precision highp int;in vec2 v;out vec4 o;uniform sampler2D uTex;uniform float uZ,uT,uAsp,uPan;uniform vec2 uRes;uniform vec4 uBH;uniform float uBA;${HASH}
+// 黑洞：照参考图——黑影、一圈细光环、穿过正中的亮白薄盘、沿盘散开的星尘。q 以黑影半径为 1，x 沿盘面；e=一个像素有多宽
+vec4 hole(vec2 q,float e){float r=length(q),x=abs(q.x),y=abs(q.y);vec3 wc=vec3(.88,.94,1.08);
+ float tr=smoothstep(.62,1.12,r);float w=max(.05,e*.75);float br=.8+.35*vn(vec3(q.x*1.7,q.y*1.7,uT*.25));
+ float ring=exp(-abs(r-1.78)/w)*1.5+exp(-abs(r-1.62)/w)*.35+exp(-abs(r-1.78)/.22)*.20;
+ float fall=pow(smoothstep(6.4,.6,x),1.7),h=max(.075+.05*exp(-x*x*.4),e*.8);float st=.65+.55*vn(vec3(q.x*2.2-uT*.5*sign(q.x),q.y*9.,3.));
+ float disk=exp(-y*y/(h*h))*fall*2.6*st+exp(-y/.26)*fall*.42;
+ float fl=exp(-pow((x-1.86)/.42,2.))*exp(-y/.24)*.95;
+ vec3 c=wc*(ring*br+disk+fl)+vec3(.35,.10,.06)*exp(-pow((r-1.0)/.16,2.))*.25+vec3(.16,.24,.42)*exp(-r*.75)*.16*tr;
+ for(int k=0;k<2;k++){float cs=k==0?.17:.30;vec2 g=vec2(q.x-sign(q.x)*uT*(k==0?.10:.06),q.y)/cs,i0=floor(g);for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){vec2 i=i0+vec2(a,b);vec3 z=h3(vec3(i,7.+float(k))),z2=h3(vec3(i,23.+float(k)));
+   vec2 o=(i+z.xy)*cs;float ox=abs(q.x),dn=exp(-abs(o.y)/(.10+.085*ox))*smoothstep(7.6,3.4,ox);if(z.z>dn*1.1)continue;
+   float d=length((i+z.xy-g)*cs),pr=max(.022+.03*z2.x*z2.x,e*.7);c+=mix(vec3(1.,.93,.80),vec3(.75,.88,1.15),z2.y)*exp(-d*d/(pr*pr))*(.5+1.6*z2.z)*(.6+.4*sin(uT*(1.+3.*z2.x)+z2.y*40.));}}
+ return vec4(c*smoothstep(7.8,6.4,r),tr);}
 vec3 live(vec2 p,float cell,float den,float gain,float rad,float amp){vec2 g=p/cell,c=floor(g);vec3 s=vec3(0);
  for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 q=c+vec2(x,y);vec3 r=h3(vec3(q,cell)),r2=h3(vec3(q,cell+91.)),r3=h3(vec3(q,cell+47.));
   if(r.x>den)continue;vec2 e=(q+r.yz-g)*cell;float d=length(e);float mg=pow(r2.x,7.)*6.+.12;
@@ -342,7 +344,7 @@ vec3 live(vec2 p,float cell,float den,float gain,float rad,float amp){vec2 g=p/c
 void main(){vec2 v0=v,as=vec2(uAsp,1.);vec4 bh=vec4(0,0,0,1);float mag=1.;
  if(uBH.z>.0005){vec2 d=(v-uBH.xy)*as;float r=max(length(d),1e-4),E=uBH.w;float k=E*E/(r*r)*smoothstep(E*7.,E*1.5,r);float tw=.35*k*smoothstep(E*4.,E,r);
   float cs=cos(tw),sn=sin(tw);vec2 e=mat2(cs,-sn,sn,cs)*d;v0=uBH.xy+(e-e*min(k,9.))/as;mag=1.+2.2*exp(-pow((r-E*.95)/(E*.34),2.));
-  float U=uBH.z/2.6;if(r<U*10.)bh=mix(hole(d/U),vec4(0,0,0,1),smoothstep(U*8.6,U*10.,r));}
+  float U=uBH.z;if(r<U*8.){float ca=cos(uBA),sa=sin(uBA);bh=hole(vec2(ca*d.x+sa*d.y,-sa*d.x+ca*d.y)/U,1./(uRes.y*U));}}
  vec2 u=(v0-.5)*uZ+.5+vec2(.011*sin(uT*.045),.008*sin(uT*.037));vec2 u2=u-vec2(uPan*.10,0.);u.x-=uPan*.02;vec2 p=u2*vec2(uAsp,1.)*1080.+4000.;float px=1080./uRes.y;
  vec3 c=texture(uTex,1.-abs(1.-mod(u,2.))).rgb*mag;c*=1.+.5*(vn(vec3(p*.045,uT*.9)))*smoothstep(.01,.08,max(c.r,c.b));
  float rd=max(.75,.8*px);c+=live(p,33.,.17,.30,rd,.85);c+=live(p,150.,.34,.9,rd*1.2,.9);o=vec4(c*bh.a+bh.rgb,1);}`;
@@ -478,15 +480,24 @@ precision highp float;in vec2 vQ;in vec3 vC;out vec4 o;void main(){o=vec4(vC*vQ.
 // 洞口偶尔喷出的岩浆：抛物线飞出再落回，拉成亮丝和团块
 const EVS=HEAD+`layout(location=1)in vec4 a;layout(location=2)in vec4 b;uniform vec3 uM;uniform float uE,uES;out vec2 vQ;out vec3 vC;
 vec3 pos(vec3 d,vec3 rad,float v,float t){return uM*(.90-.30*t*t)+rad*.10*a.z+d*v*t;}
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);float t=uE-a.x*a.x*2.1-.12*floor(a.y*4.);vec3 e1=normalize(cross(uM,vec3(.3,.1,1.))),e2=cross(uM,e1);
- float ph=fract(a.y*7.13+uES*.37)*2.*PI;vec3 rad=cos(ph)*e1+sin(ph)*e2;float an=.05+.50*b.x*b.x;vec3 d=cos(an)*uM+sin(an)*rad;
- float v=mix(.42,1.02,pow(b.y,1.6))*(1.-.35*a.x);float t1=max(t,0.),t2=max(0.,t-mix(.05,.13,b.z));
+float hs(float k,float n){return fract(sin(k*127.1+n*311.7+uES*74.7)*43758.5453);}
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);float J=floor(a.y*30.);float t=uE-hs(J,1.)*2.5-a.x*.34;vec3 e1=normalize(cross(uM,vec3(.3,.1,1.))),e2=cross(uM,e1);
+ float ph=hs(J,2.)*2.*PI+(b.x-.5)*.30;vec3 rad=cos(ph)*e1+sin(ph)*e2;float an=.04+.52*hs(J,3.)*hs(J,3.)+(a.z-.5)*.075;vec3 d=cos(an)*uM+sin(an)*rad;
+ float v=mix(.40,1.02,hs(J,4.))*(1.+(b.y-.5)*.26)*(1.-.10*hs(J,1.));float t1=max(t,0.),t2=max(0.,t-mix(.05,.17,b.z));
  vec4 c1=proj(pos(d,rad,v,t1)),c2=proj(pos(d,rad,v,t2));vec2 s=(c1.xy/c1.w-c2.xy/c2.w)*vec2(uAsp,1.);float L=length(s);s=L>1e-5?s/L:vec2(1,0);
- float life=1.3+2.0*b.w;float f=t<=0.?0.:smoothstep(0.,.06,t)*pow(max(0.,1.-t/life),1.1);float wd=mix(.0012,.0055,pow(a.w,4.))*(1.+.6*t1);
+ float life=1.3+2.0*b.w;float f=t<=0.?0.:smoothstep(0.,.06,t)*pow(max(0.,1.-t/life),1.1);float wd=mix(.0007,.0036,pow(a.w,5.))*(1.+.35*t1);
  vec4 c=q.y<.5?c2:c1;c.xy+=(vec2(-s.y,s.x)*(q.x*2.-1.)+s*(q.y*2.-1.)*.9)*max(wd,1.1/uRes.y)*vec2(1./uAsp,1.)*2.*c.w;
- vQ=q*2.-1.;vC=blackbody(.95*exp(-t1*(.35+.5*b.z)))*f*(.30+.75*a.z)*uVis;gl_Position=f<=0.?vec4(2,2,2,1):c;}`;
+ vQ=q*2.-1.;vC=blackbody(1.12*exp(-t1*(.42+.75*b.z)))*f*(.28+.95*a.z*a.z)*uVis;gl_Position=f<=0.?vec4(2,2,2,1):c;}`;
 const EFS=`#version 300 es
 precision highp float;in vec2 vQ;in vec3 vC;out vec4 o;void main(){float d=dot(vQ,vQ);o=vec4(vC*exp(-d*2.6)*smoothstep(1.7,.8,d),0);}`;
+
+// 火山灰：被熔岩从下面照亮，往外翻滚着散开
+const AVS=HEAD+`layout(location=1)in vec4 a;layout(location=2)in vec4 b;uniform vec3 uM;uniform float uE,uES;out vec2 vQ;out vec4 vC;out float vH;flat out vec3 vR;
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float t0=uE-a.x*2.7,t=max(t0,0.);vec3 e1=normalize(cross(uM,vec3(.3,.1,1.))),e2=cross(uM,e1);float ph=a.y*2.*PI+uES;vec3 rad=cos(ph)*e1+sin(ph)*e2;float an=.42*b.x;vec3 d=cos(an)*uM+sin(an)*rad;
+ vec3 p=uM*.92+rad*.09*a.z+d*mix(.14,.46,b.y)*(1.-exp(-.85*t))/.85+vec3(.02,.05,0.)*t*t*.25;float r=mix(.030,.058,b.z)+.15*(1.-exp(-.9*t))*(.5+.6*b.x);
+ float life=1.7+2.4*b.w,f=smoothstep(0.,.14,t)*pow(max(0.,1.-t/life),1.35);float r0=a.w*6.+t*(b.x-.5)*.9;vec2 z=mat2(cos(r0),-sin(r0),sin(r0),cos(r0))*q;
+ vec3 al=vec3(.13,.115,.11);vec3 c=al*(.10+.9*sunVis(p))+vec3(1.,.36,.10)*.50*exp(-length(p-uM)*5.5)*exp(-max(uE-2.6,0.)*.9);
+ vH=.95*exp(-t*3.4)*(1.-.4*b.y);vC=vec4(c,f*.40*uVis);vQ=q;vR=vec3(a.w,b.z,t*.07+a.z)*3.;gl_Position=(t0<0.||f<=0.)?vec4(2,2,2,1):proj(p+vec3(z*r,0));}`;
 
 // 流星尾迹
 const TVS=HEAD+`uniform float uS0,uS1,uWid;out vec2 v;out float vs;void main(){float e=float(gl_VertexID&1),u=float(gl_VertexID>>1)/24.;
@@ -551,7 +562,7 @@ function use(r,...sets){gl.useProgram(r.p);for(const s of sets)for(const k in s)
  case gl.FLOAT:gl.uniform1f(u.l,x);break;case gl.INT:gl.uniform1i(u.l,x);break;case gl.FLOAT_VEC2:gl.uniform2fv(u.l,x);break;case gl.FLOAT_VEC3:gl.uniform3fv(u.l,x);break;case gl.FLOAT_VEC4:gl.uniform4fv(u.l,x);break;
  case gl.FLOAT_MAT3:gl.uniformMatrix3fv(u.l,false,x);break;default:gl.activeTexture(gl.TEXTURE0+u.unit);gl.bindTexture(u.t===gl.SAMPLER_3D?gl.TEXTURE_3D:u.t===gl.SAMPLER_CUBE?gl.TEXTURE_CUBE_MAP:gl.TEXTURE_2D,x)}}}
 const P={bake:prog(FSQ,BAKE),bg:prog(FSQ,BG),bgd:prog(FSQ,BGD),planet:prog(FSQ.replace('0,1)','0,1)'),PLANET),rock:prog(RVS,RFS),part:prog(PVS,PFS),disc:prog(DVS,DFS),
- smoke:prog(SVS,SFS),streak:prog(LVS,LFS),lava:prog(EVS,EFS),tail:prog(TVS,TFS),spark:prog(KVS,KFS),glare:prog(GVS,GFS),down:prog(FSQ,DOWN),up:prog(FSQ,UP),post:prog(FSQ,POST)};
+ smoke:prog(SVS,SFS),streak:prog(LVS,LFS),lava:prog(EVS,EFS),ash:prog(AVS,SFS),tail:prog(TVS,TFS),spark:prog(KVS,KFS),glare:prog(GVS,GFS),down:prog(FSQ,DOWN),up:prog(FSQ,UP),post:prog(FSQ,POST)};
 progs.forEach(ready);if(dead){fail();return}
 let seed=20261225;const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const empty=gl.createVertexArray();
@@ -567,7 +578,7 @@ function rockMesh(){const g=(1+Math.sqrt(5))/2;let v=[[-1,g,0],[1,g,0],[-1,-g,0]
  v=v.map(p=>{let r=1;for(const[n,d]of pl){const k=dot(p,n);if(k>0)r=Math.min(r,d/k)}return mul(p,r*(.94+.12*rnd()))});
  return{v:new Float32Array(v.flat()),i:new Uint16Array(f.flat())}}
 const rocks=[0,1,2,3].map(()=>seeds(mobile?260:700,1,rockMesh()));
-const parts=seeds(mobile?42000:130000,0), smoke=seeds(mobile?170:380,1),streaks=seeds(mobile?700:1700,1), sparks=seeds(mobile?1200:2600,0),lavas=seeds(mobile?300:620,1);
+const parts=seeds(mobile?42000:130000,0), smoke=seeds(mobile?170:380,1),streaks=seeds(mobile?700:1700,1), sparks=seeds(mobile?1200:2600,0),lavas=seeds(mobile?600:1500,1),ashes=seeds(mobile?46:90,1);
 // 三维噪声
 const noise=gl.createTexture();{const S=32,d=new Uint8Array(S*S*S*4);const raw=()=>{const r=new Float32Array(S**3);for(let i=0;i<r.length;i++)r[i]=rnd();return r};
  for(let c=0;c<4;c++){const r=raw();for(let z=0,i=0;z<S;z++)for(let y=0;y<S;y++)for(let x=0;x<S;x++,i++){let s=0;for(let k=0;k<3;k++){const st=4>>k;/*三个倍频*/const f=st;const X=x/f,Y=y/f,Z2=z/f,x0=X|0,y0=Y|0,z0=Z2|0,n=S/f;const sm=t=>t*t*(3-2*t);const fx=sm(X-x0),fy=sm(Y-y0),fz=sm(Z2-z0);
@@ -601,11 +612,12 @@ const view={dive:0,pan:0,spin:0},geo={};
 const near=(w,h)=>w<h*.85?{R:.98*w,cy:.465*h+.98*w}:{R:Math.min(.83*h,.465*w),cy:.505*h+Math.min(.83*h,.465*w)};
 // 岩浆喷发时刻表：每 11 秒左右一次，早晚和强弱都不固定；返回 [喷了多久, 第几次, 亮度]
 const ER0=TEND+1.5,ERP=11;
-const erupt=t=>{if(t<ER0)return[-1,0,0];const k=Math.floor((t-ER0)/ERP),j=Math.abs(Math.sin(k*12.9898+4.1)*43758.5453)%1,e=t-ER0-k*ERP-j*4;return e<0||e>5.2?[-1,k,0]:[e,k,ss(0,.35,e)*(1-ss(1.6,5,e))*(.75+.25*j)]};
+const erupt=t=>{if(t<ER0)return[-1,0,0];const k=Math.floor((t-ER0)/ERP),j=Math.abs(Math.sin(k*12.9898+4.1)*43758.5453)%1,e=t-ER0-k*ERP-j*4;return e<0||e>6.8?[-1,k,0]:[e,k,ss(0,.35,e)*(1-ss(1.6,5,e))*(.75+.25*j)]};
 let lag=0;
-// 黑洞偶尔从远处划过：每 52 秒一趟，走 27 秒，从左到右一道弧线；看正文时收起
-const BH0=TEND+5,BHP=52,BHD=27;
-const hole=(t,pan,h,g)=>{const e=(t-BH0)%BHP,k=(1-ss(.15,.6,Math.abs(pan)))*(h?.8:1);if(t<BH0||e>BHD||k<.01)return[0,0,0,0];const x=e/BHD,odd=Math.floor((t-BH0)/BHP)%2;return[(odd?1-x:x)*1.4-.2,.64+(.275-.085*g)*Math.sin(Math.PI*x),.040*k,.150*k]};
+// 黑洞偶尔从远处划过：每 52 秒一趟，走 27 秒；大小、倾角、方向、高低每趟随机；看正文时收起。返回 [x,y,黑影半径,弯曲半径,倾角]
+const BH0=TEND+5,BHP=52,BHD=27,hr=(k,n)=>{const v=Math.sin(k*127.1+n*311.7+3.3)*43758.5453;return v-Math.floor(v)};
+const hole=(t,pan,h,g)=>{const e=(t-BH0)%BHP,q=(1-ss(.15,.6,Math.abs(pan)))*(h?.8:1);if(t<BH0||e>BHD||q<.01)return[0,0,0,0,0];const x=e/BHD,n=Math.floor((t-BH0)/BHP),R=(.010+.014*Math.pow(hr(n,1),1.4))*q;
+ return[(hr(n,2)<.5?1-x:x)*1.3-.15,.62+.09*hr(n,3)+(.20+.06*hr(n,4)-.075*g)*Math.sin(Math.PI*x),R,(.022+R*2.9)*q,(hr(n,5)<.7?-1:1)*(.25+.45*hr(n,6))+.12*x]};
 /* ---------- 一帧 ---------- */
 function frame(t){resize();const w=W0,h=H0,asp=w/h,f=1/Math.tan(13*Math.PI/180);
  const frac=Math.min(.205,.226*asp),pull=s5(T1+.3,8.6,t),push=ss(0,T0,t);
@@ -625,9 +637,9 @@ function frame(t){resize();const w=W0,h=H0,asp=w/h,f=1/Math.tan(13*Math.PI/180);
  const Rm=mm3(rot([0,0,1],-view.spin),rot(ROTAX,ang+.55*g)),wd=mul([0,1,2].map(i=>Rm[i]*DIR[0]+Rm[3+i]*DIR[1]+Rm[6+i]*DIR[2]),MOUTH);
  if(ea>.002){for(let i=0;i<3;i++){L2[i]=wd[i]*1.16;L2c[i]+=[1,.42,.13][i]*.55*ea*(.85+.15*Math.sin(t*23)*Math.sin(t*37))}}
  const G={uLag:lag,uRV:Math.max(vis,ss(.3,1,g)*.9)*(1-ss(.1,.45,Math.abs(view.pan))),uWarm:g,uVis:vis,uPan:view.pan,uT:t,uD:D,uP:[f/asp,f],uShift:[sx,sy],uRes:[w,h],uAsp:asp,uPx:2/(f*h),uMS:h/Math.max(1,cv.clientHeight)*.75,uU:U,uW:Wg,uN:Ng,uDir:DIR,uE1:E1,uE2:E2,uSun:sun,uNoise:noise,
-  uSf:t<T0||g>.97?-2:t<T1?s:3,uOpen:open,uHeat:heat+.55*ea,uCrack:t<T0?0:1-Math.exp(-(t-T0)*2.4),uRing:s5(5.6,10.2,t),uL1:L1,uL1c:L1c,uL2:L2,uL2c:L2c,uCube:cube,uRot:Rm};
+  uSf:t<T0||g>.97?-2:t<T1?s:3,uOpen:open,uHeat:heat+.24*ea,uCrack:t<T0?0:1-Math.exp(-(t-T0)*2.4),uRing:s5(5.6,10.2,t),uL1:L1,uL1c:L1c,uL2:L2,uL2c:L2c,uCube:cube,uRot:Rm};
  gl.bindFramebuffer(gl.FRAMEBUFFER,ms.f);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
- gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);use(P.bgd,G,{uTex:bgT.t,uZ:(1/1.06)*(.90+.07*pull-.05*g),uBH:hole(t,view.pan,w<h*.85,g)});fsq();
+ const bhv=hole(t,view.pan,w<h*.85,g);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);use(P.bgd,G,{uTex:bgT.t,uZ:(1/1.06)*(.90+.07*pull-.05*g),uBH:bhv.slice(0,4),uBA:bhv[4]});fsq();
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  use(P.planet,G);fsq();
  if(t>T0){use(P.rock,G);for(const r of rocks){gl.bindVertexArray(r.va);gl.drawElementsInstanced(gl.TRIANGLES,r.c,gl.UNSIGNED_SHORT,0,r.n)}
@@ -636,7 +648,7 @@ function frame(t){resize();const w=W0,h=H0,asp=w/h,f=1/Math.tan(13*Math.PI/180);
   if(t<T1+5){use(P.smoke,G);gl.bindVertexArray(smoke.va);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,smoke.n)}
   if(t<T1+2.3){use(P.streak,G);gl.bindVertexArray(streaks.va);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,streaks.n)}}
  gl.depthMask(false);
- if(Er[0]>=0&&vis>.01){use(P.lava,G,{uM:wd,uE:Er[0],uES:Er[1]});gl.bindVertexArray(lavas.va);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,lavas.n)}
+ if(Er[0]>=0&&vis>.01){const u={uM:wd,uE:Er[0],uES:Er[1]};use(P.ash,G,u);gl.bindVertexArray(ashes.va);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,ashes.n);use(P.lava,G,u);gl.bindVertexArray(lavas.va);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,lavas.n)}
  if(t<T1+4){use(P.spark,G);gl.bindVertexArray(sparks.va);gl.drawArrays(gl.POINTS,0,sparks.n);
   const tail=(s0,s1,g)=>{if(s1-s0<.02)return;use(P.tail,G,{uS0:s0,uS1:s1,uWid:.34,uGain:g});gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLE_STRIP,0,50)};
   if(t<T0)tail(Math.max(s-6.5,-(D-.8)/Math.sin(PHI)),s,1);else{tail(-7.5,-1,Math.exp(-(t-T0)*3.4));if(t>T1)tail(Math.max(1,s-6),s,mv)}
@@ -812,18 +824,16 @@ function place(){const g=SK.geo;if(!g.r)return;const W=g.w,H=g.h,P=tall(),gap=GA
   // 星球上的位置：沿弧面站立，轻微起伏
   const lift=(bob*.5+.5)*S*.025*ee+o.h*S*.03,pr=g.r+lift-S*.02;
   const px=g.x+Math.sin(th)*pr,py=g.y-Math.cos(th)*pr,pa=th*(P?1:.72)+(still?0:Math.sin(clock*.8+o.ph*2)*.018);
-  // 出场：先挡在星球背后往上飘，越过地平线后绕到前面落下
-  const u1=Math.max(0,Math.min(1,ee/.68)),u2=Math.max(0,Math.min(1,(ee-.68)/.32)),sm=x=>x*x*(3-2*x);
+  // 出场：在原地慢慢显现，只带一点点上浮
+  const sm=x=>x*x*(3-2*x),op=sm(Math.max(0,Math.min(1,ee)));
   // 停靠位置：正文旁边，失重漂浮
   const left=o.i%2===0,vw=o.id==='videos',gk=o.id==='robots'?GD.k:0;let DS=vw?(P?H*.09:Math.min(H*.17,W*.12)):P?Math.min(W*.42,H*.21):Math.min(H*.47,W*.27),dx=(vw?(P?W*.5:W*.86):P?W*.5:left?W*.185:W*.815)+o.ox*W,dy=(vw?(P?H*.19:Math.max(H*.2,150)):P?H*.265:H*.5)+DS*o.s.k*(o.s.ay-.5)+bob*DS*.03;if(gk){const d2=P?H*.12:H*.25;dx+=((P?W*.17:W*.095)-dx)*gk;dy+=((P?H*.335:H*.70)+bob*d2*.03-dy)*gk;DS+=(d2-DS)*gk}const da=(still?0:Math.sin(clock*.62+o.ph)*.055);
-  const arc=Math.sin(Math.PI*k)*-H*.05,sz=(S+(DS-S)*k)*o.s.w/o.s.h*o.s.k*(1+.13*o.h)*(.80+.20*sm(ee)+.05*Math.sin(Math.PI*u2));
-  const w=sz,h=sz*o.s.h/o.s.w,ay=o.s.ay*h,top=h*(1-o.s.ay)+h*.10+w*w/(8*g.r),dr=(-h*1.05+(top+h*1.05)*(1-(1-u1)**2))*(1-sm(u2))*(1-k),sd=(o.i%2?1:-1)*(1-sm(ee))*(1-k),tx=px+Math.sin(th)*dr+Math.cos(th)*sd*w*.30,ty0=py-Math.cos(th)*dr+Math.sin(th)*sd*w*.30;
-  const x=tx+(dx-tx)*k,y=ty0+(dy-ty0)*k+arc,a=pa+(da-pa)*k+sd*.42;
+  const arc=Math.sin(Math.PI*k)*-H*.05,sz=(S+(DS-S)*k)*o.s.w/o.s.h*o.s.k*(1+.13*o.h);
+  const w=sz,h=sz*o.s.h/o.s.w,ay=o.s.ay*h,lo=(1-op)*h*.05*(1-k);
+  const x=px-Math.sin(th)*lo+(dx-px)*k,y=py+Math.cos(th)*lo+(dy-py)*k+arc,a=pa+(da-pa)*k;
   o.el.style.width=w+'px';o.el.style.height=h+'px';o.el.style.transform=`translate(${x-w*o.s.ax}px,${y-ay}px) rotate(${a}rad)`;o.el.style.transformOrigin=`${o.s.ax*100}% ${o.s.ay*100}%`;
-  // 在背后时，被星球圆面挡住的部分不画
-  let cp='none';if(u2<=0&&k<=.02){const ca=Math.cos(a),sa=Math.sin(a),ex=g.x-x,ey=g.y-y,cx=ex*ca+ey*sa+w*o.s.ax,cy=-ex*sa+ey*ca+ay,r=g.r*.995,n=v=>v.toFixed(1);cp=`path(evenodd,'M-3000 -3000H6000V6000H-3000ZM${n(cx-r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2*r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2*r)} 0Z')`}
-  if(o.cp!==cp)o.el.style.clipPath=o.cp=cp;
-  o.sh.style.opacity=(.62-.25*(bob*.5+.5))*Math.max(0,u2*2-1)*(1-k)*(1-.3*o.h);
+  if(o.op!==op)o.el.style.opacity=o.op=op;
+  o.sh.style.opacity=(.62-.25*(bob*.5+.5))*(1-k)*(1-.3*o.h);
   o.lab.style.opacity=Math.max(o.h,P?Math.max(0,1-Math.abs(th)*3.2)*o.e:0)*(1-k);
   o.el.style.zIndex=k>0?20:o.h>.1?10:9-Math.abs(th)*8|0;
   o.c.style.filter=o.h>.02?`drop-shadow(0 0 ${o.h*16}px rgba(255,214,150,${.7*o.h})) brightness(${1+.10*o.h})`:'';
@@ -838,7 +848,7 @@ function hide(id,dir){if(id==='robots')say.classList.remove('in');const p=$('#p-
 function markNav(id){const key=id==='space'?'home':id,a=$(`#nav [data-go="${key}"]`);for(const b of $$('#nav button'))b.classList.toggle('on',b===a);
  if(!a){bar.style.opacity=0;return}bar.style.opacity=1;bar.style.width=a.offsetWidth+'px';bar.style.transform=`translateX(${a.offsetLeft}px)`}
 function navTo(id){const a=$(`#nav [data-go="${id}"]`);if(a&&nav.scrollWidth>nav.clientWidth)nav.scrollTo({left:a.offsetLeft-nav.clientWidth/2+a.offsetWidth/2,behavior:'smooth'})}
-function emerge(delay){O.forEach(o=>{o.k=0;o.ox=0;to(o,'e',1,2.6,'soft',delay+Math.abs(o.i-2.5)*.14+(o.i>2?.08:0))})}
+function emerge(delay){O.forEach(o=>{o.k=0;o.ox=0;to(o,'e',1,1.9,'lin',delay+o.i*.13)})}
 function dockIn(o,delay,dur){to(o,'k',1,dur,'io',delay)}
 function go(s,push=true){if(s==='home')s='space';if(s===state)return;const from=state;if(s!=='planet'){spinning=false;clearTimeout(snapT)}drag=null;state=s;clearTimeout(panelT);
  if(push){const h=s==='space'?'':'#'+s;try{history.pushState(null,'',h||location.pathname+location.search)}catch{location.hash=h}}
@@ -846,10 +856,10 @@ function go(s,push=true){if(s==='home')s='space';if(s===state)return;const from=
  html.dataset.s=s;html.dataset.kind=s==='space'?'space':isMod(s)?'mod':'planet';markNav(s);navTo(s==='space'?'home':s);
  if(from==='contact')closeLetter();if(from==='robots')setBot('',false);
  if(s==='space'){if(isMod(from)){hide(from,0);const o=ob(from);to(o,'k',0,.9,'io')}
-  O.forEach(o=>to(o,'e',0,.55,'io',(isMod(from)?.35:0)+(2.5-Math.abs(o.i-2.5))*.05));to(V,'pan',0,1.3,'io');to(V,'spin',Math.round(V.spin/(2*Math.PI))*2*Math.PI,1.3,'io',0,()=>{V.spin=0;spinT=0});spinT=0;to(V,'dive',0,2.1,'io',isMod(from)?.45:.3);return}
+  O.forEach(o=>to(o,'e',0,.7,'lin',isMod(from)?.35:0));to(V,'pan',0,1.3,'io');to(V,'spin',Math.round(V.spin/(2*Math.PI))*2*Math.PI,1.3,'io',0,()=>{V.spin=0;spinT=0});spinT=0;to(V,'dive',0,2.1,'io',isMod(from)?.45:.3);return}
  if(SK.T<SK.TEND)SK.T=SK.TEND;
  if(V.dive<1)to(V,'dive',1,from==='space'?2.3:1,'io');
- if(spinT&&spinT!==V.spin&&!spinning)to(V,'spin',spinT,.4,'out');const wait=from==='space'?1.0:0;if(from==='space'){emerge(wait);if(tall())to(V,'spin',(2.5-Math.max(2,MODS.indexOf(s)))*24*Math.PI/180,2.3,'io')}
+ if(spinT&&spinT!==V.spin&&!spinning)to(V,'spin',spinT,.4,'out');const wait=from==='space'?1.5:0;if(from==='space'){emerge(wait);if(tall())to(V,'spin',(2.5-Math.max(2,MODS.indexOf(s)))*24*Math.PI/180,2.3,'io')}
  if(s==='planet'||s==='contact'){if(isMod(from)){hide(from,0);to(ob(from),'k',0,1.25,'io',.05)}to(V,'pan',0,1.25,'io');if(s==='contact')panelT=setTimeout(openLetter,still?0:from==='space'?3700:isMod(from)?1100:420);return}
  const o=ob(s),P=tall();
  if(isMod(from)){// 模块之间：画面整体横移
