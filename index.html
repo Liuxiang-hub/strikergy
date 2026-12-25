@@ -135,9 +135,9 @@ figure{margin-top:30px}figure img,figure video,.two video{display:block;width:10
 <dl><div><dt>邮箱</dt><dd><a href="mailto:2337964079@qq.com">2337964079@qq.com</a></dd></div><div><dt>电话</dt><dd><a href="tel:+8613045130126">130 4513 0126</a></dd></div><div><dt>地址</dt><dd>武汉市洪山区珞喻路 876 号<br>华工科技产业大厦 F9 层</dd></div><div><dt>小红书</dt><dd><a href="https://www.xiaohongshu.com/user/profile/61645f2f0000000002019273" target="_blank" rel="noopener">华科Strikergy（速光科技）</a></dd></div><div><dt>Instagram</dt><dd><a href="https://www.instagram.com/liuxiang926/" target="_blank" rel="noopener">@liuxiang926</a></dd></div></dl>
 </div></div>
 <button id="snd" type="button" aria-pressed="false">音乐：关</button>
-<audio id="bgm" loop preload="auto" src="a/bgm.mp3"></audio>
+<audio id="bgm" loop preload="auto" src="a/bgm.mp3?v=63b3708e"></audio>
 <button id="btn" type="button">跳过</button></main>
-<script type="application/json" id="sprites">{"about": {"src": "a/obj_company.webp", "w": 460, "h": 576, "n": 13, "ax": 0.4891304347826087, "ay": 0.9549999999999998, "k": 1.0, "max": 15}, "tech": {"src": "a/obj_computer.webp", "w": 530, "h": 571, "n": 13, "ax": 0.47358490566037736, "ay": 0.955, "k": 1.0, "max": 15}, "robots": {"src": "a/obj_robot.webp", "w": 472, "h": 516, "n": 13, "ax": 0.5169491525423728, "ay": 0.6450719822812846, "k": 1.12, "max": 15}, "videos": {"src": "a/obj_camera.webp", "w": 430, "h": 589, "n": 13, "ax": 0.5953488372093023, "ay": 0.955, "k": 1.14, "max": 15}, "honors": {"src": "a/obj_trophy.webp", "w": 524, "h": 553, "n": 13, "ax": 0.46564885496183206, "ay": 0.9550000000000001, "k": 1.0, "max": 15}, "contact": {"src": "a/obj_mailbox.webp", "w": 479, "h": 546, "n": 13, "ax": 0.3903966597077244, "ay": 0.955, "k": 1.06, "max": 15}}</script>
+<script type="application/json" id="sprites">{"about": {"src": "a/obj_company.webp?v=3a225bad", "w": 460, "h": 576, "n": 13, "ax": 0.4891304347826087, "ay": 0.9549999999999998, "k": 1.0, "max": 15}, "tech": {"src": "a/obj_computer.webp?v=c8bfdd3e", "w": 464, "h": 571, "n": 13, "ax": 0.540948275862069, "ay": 0.955, "k": 1.0, "max": 15}, "robots": {"src": "a/obj_robot.webp?v=f091399f", "w": 472, "h": 516, "n": 13, "ax": 0.5169491525423728, "ay": 0.6450719822812846, "k": 1.12, "max": 15}, "videos": {"src": "a/obj_camera.webp?v=f53fb9f2", "w": 430, "h": 589, "n": 13, "ax": 0.5953488372093023, "ay": 0.955, "k": 1.14, "max": 15}, "honors": {"src": "a/obj_trophy.webp?v=16214f81", "w": 524, "h": 553, "n": 13, "ax": 0.46564885496183206, "ay": 0.9550000000000001, "k": 1.0, "max": 15}, "contact": {"src": "a/obj_mailbox.webp?v=a09deaad", "w": 479, "h": 546, "n": 13, "ax": 0.3903966597077244, "ay": 0.955, "k": 1.06, "max": 15}}</script>
 <script>
 'use strict';
 (()=>{
@@ -552,7 +552,7 @@ function frame(t){resize();const w=W0,h=H0,asp=w/h,f=1/Math.tan(13*Math.PI/180);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);for(let i=mips.length-1;i>0;i--){const m=mips[i-1];gl.bindFramebuffer(gl.FRAMEBUFFER,m.f);gl.viewport(0,0,m.w,m.h);use(P.up,{uTex:mips[i].t,uTx:[1/mips[i].w,1/mips[i].h],uK:.85});fsq()}
  gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);use(P.post,{uTex:main.t,uBl:mips[0].t,uFade:ss(0,1.1,t),uT:t,uAsp:asp});fsq();
  // 字标按 logo 原图的比例摆在星球下方
- const R=frac*ch,cy=ch/2-.66*R,k=R/380,a=s5(8.4,10.2,t);
+ const R=frac*ch,cy=ch/2-.66*R,k=R/380,a=s5(5.6,10.2,t)/* 和星环成形同一条曲线 */;
  word.style.width=1590*k+'px';word.style.left=cw*(.5+view.pan)+(40-847)*k+'px';word.style.top=cy+(1165-584)*k+'px';word.style.opacity=a}
 /* ---------- 播放 ---------- */
 let T=0,last=0,acc=0,cnt=0,playing=true;
