@@ -681,7 +681,6 @@ function frame(t){resize();const w=W0,h=H0,asp=w/h,f=1/Math.tan(13*Math.PI/180);
 /* ---------- 播放 ---------- */
 let T=0,last=0,acc=0,cnt=0,playing=true;
 const SK=window.SK={view,geo,TEND,get T(){return T},set T(x){T=x},step:null,resize};
-if(matchMedia('(prefers-reduced-motion:reduce)').matches)T=TEND;
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();playing=false;fail()});
 SK.start=()=>{
  if(FIX!==null){T=FIX;window.shot=(t,dt=0)=>{T=t;SK.step&&SK.step(dt);frame(t);SK.step&&SK.step(0);gl.finish()};shot(FIX);document.title='ready';return}
@@ -924,7 +923,7 @@ const fxOn=()=>snd.getAttribute('aria-pressed')==='true'&&FX.ctx,low=()=>state==
 function fxStop(d=.12){const c=FX.cur;if(!c)return;FX.cur=null;const t=FX.ctx.currentTime;c.g.gain.setValueAtTime(c.g.gain.value,t);c.g.gain.linearRampToValueAtTime(0,t+d);c.s.stop(t+d+.02)}
 function fx(k,off=0){if(!fxOn()||!FX.b[k]||off>=FX.b[k].duration)return false;fxStop(k==='hit'?.02:FX.cur&&FX.cur.k==='hit'?1.1:.25);const c=FX.ctx,s=c.createBufferSource(),g=c.createGain(),t=c.currentTime;s.buffer=FX.b[k];g.gain.setValueAtTime(off>.03?0:1,t);if(off>.03)g.gain.linearRampToValueAtTime(1,t+.08);s.connect(g).connect(c.destination);s.start(0,off);FX.cur={k,s,g};(FX.log??=[]).push([k,+off.toFixed(2)]);return true}
 function fxStep(){const T=SK.T,j=Math.abs(T-FX.lt)>.4,end=T>=SK.TEND;if(j&&(FX.want||FX.cur&&/fly|hit/.test(FX.cur.k))){FX.want='';if(FX.ctx&&FX.cur&&/fly|hit/.test(FX.cur.k))fxStop(.3)}FX.lt=T;if(!bgm.paused&&fxOn()&&FX.lv!==low())vol(FX.lv=low());
- if(state!=='space'||end||still){FX.want='';return}const k=T<2.9?'fly':'hit';if(FX.want!==k&&fx(k,T<2.9?T:T-2.9))FX.want=k;}
+ if(state!=='space'||end){FX.want='';return}const k=T<2.9?'fly':'hit';if(FX.want!==k&&fx(k,T<2.9?T:T-2.9))FX.want=k;}
 function music(on){if(on){if(bgm.paused)bgm.volume=0;bgm.play().then(()=>{if(!FX.ctx)try{FX.ctx=new AudioContext()}catch{}FX.ctx&&FX.ctx.resume();sndUI(true);vol(FX.lv=low());if(FX.pend){const p=FX.pend;FX.pend=null;if(performance.now()-p[1]<400)fx(p[0],(performance.now()-p[1])/1000)}}).catch(()=>sndUI(false))}else{sndUI(false);FX.want='';if(FX.ctx)fxStop(.2);vol(0,()=>bgm.pause())}}
 const zoomFx=k=>{if(still)return;if(!fx(k)&&want)FX.pend=[k,performance.now()]};
 snd.onclick=e=>{e.stopPropagation();want=snd.getAttribute('aria-pressed')!=='true';try{localStorage.setItem('skmusic',want?'1':'0')}catch{}music(want)};
@@ -939,13 +938,14 @@ const lbClose=()=>{if(!lbf)return;lb.classList.remove('in');lb.inert=true;lbv.pa
 $$('.wall button').forEach(b=>b.onclick=()=>{const v=$('video',b);lbf=b;$$('.wall video').forEach(x=>{io.unobserve(x);x.pause()});lbv.poster=v.poster;lbv.src=ASSET[v.dataset.a];$('p',lb).textContent=$('span',b).textContent;lb.inert=false;lb.classList.add('in');$('button',lb).focus();lbv.play().catch(()=>{})});
 lb.onclick=e=>{e.stopPropagation();if(e.target!==lbv)lbClose()};addEventListener('keydown',e=>{if(lbf&&e.key==='Escape'){e.stopImmediatePropagation();lbClose()}},true);addEventListener('popstate',lbClose);addEventListener('keydown',e=>{if(state!=='robots'||!bot||lbf)return;const L=Object.keys(BT),i=L.indexOf(bot);if(e.key==='Escape'){e.stopImmediatePropagation();act?setAct(''):setBot('')}else if(!act&&(e.key==='ArrowRight'||e.key==='ArrowLeft'))setBot(L[(i+(e.key==='ArrowRight'?1:5))%6])},true);
 /* ---------- 主循环回调 ---------- */
-SK.step=dt=>{clock+=dt;stepTweens();if(spinning){const d=spinT-V.spin;V.spin+=d*(1-Math.exp(-dt*7));if(Math.abs(d)<.0004&&!drag){V.spin=spinT;spinning=false}}place();stepSwim();stepScreen(dt);stepBots();const e=SK.T>=SK.TEND?'重播':'跳过';if(btn.textContent!==e)btn.textContent=e;fxStep();const ask=!unl&&SK.T<8.6&&!fxOn();if(hint._a!==ask){hint._a=ask;hint.textContent=ask?'点一下，打开声音':'点击任意处，靠近星球'}hint.classList.toggle('in',state==='space'&&(ask?SK.T>.3:SK.T>=9.4))};
+let goal=null;// 带栏目的链接：先完整播一遍撞击，播完再进栏目
+SK.step=dt=>{clock+=dt;if(goal&&(state!=='space'||SK.T>=SK.TEND)){const[a,b,c]=goal;goal=null;if(state==='space'){go(a,false);if(a==='robots'&&b){setBot(b,false);setAct(c||'',false)}}}stepTweens();if(spinning){const d=spinT-V.spin;V.spin+=d*(1-Math.exp(-dt*7));if(Math.abs(d)<.0004&&!drag){V.spin=spinT;spinning=false}}place();stepSwim();stepScreen(dt);stepBots();const e=SK.T>=SK.TEND?'重播':'跳过';if(btn.textContent!==e)btn.textContent=e;fxStep();const ask=!unl&&SK.T<8.6&&!fxOn();if(hint._a!==ask){hint._a=ask;hint.textContent=ask?'点一下，打开声音':'点击任意处，靠近星球'}hint.classList.toggle('in',state==='space'&&(ask?SK.T>.3:SK.T>=9.4))};
 SK.go=go;SK.bot=setBot;SK.bigyaw=()=>+big.yaw.toFixed(1);html.dataset.s='space';html.dataset.kind='space';
 $$('.panel').forEach(p=>{p.inert=true;$$('.r',p).forEach((e,i)=>e.style.setProperty('--i',Math.min(i,9)))});letter.inert=true;
 const[h0,hb,hc]=location.hash.slice(1).split('/');
 if(html.classList.contains('nogl')){html.dataset.kind='mod';for(const id of MODS.slice(0,5)){const p=$('#p-'+id);p.inert=false;media(p,true)}letter.inert=false;return}
+if(MODS.includes(h0))goal=[h0,hb,hc];else if(h0)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
 SK.start();
-if(h0==='planet'||MODS.includes(h0)){SK.T=SK.TEND;go(h0,false);if(h0==='robots'&&hb){setBot(hb,false);setAct(hc||'',false)}}
 })();
 
 </script></body></html>
