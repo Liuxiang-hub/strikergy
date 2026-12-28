@@ -67,7 +67,7 @@ figure{margin-top:30px}figure img,figure video,.two video{display:block;width:10
 @media(max-aspect-ratio:85/100){#nav{left:0;right:0;top:calc(max(14px,env(safe-area-inset-top)) + 52px);overflow-x:auto;padding:0 14px;scrollbar-width:none;justify-content:flex-start}#nav button{padding:0 13px}#mark{top:max(12px,env(safe-area-inset-top));right:16px;width:72px}
  .panel{width:100%;left:0!important;top:calc(var(--mt,0px) + 40%);-webkit-mask:linear-gradient(transparent,#000 26px,#000 calc(100% - 70px),transparent);mask:linear-gradient(transparent,#000 26px,#000 calc(100% - 70px),transparent)}.panel .in{padding:26px 22px 110px}.panel::before{display:none}
  .two{grid-template-columns:1fr}#back,[data-s] #back{left:50%!important;transform:translateX(-50%);bottom:10px;background:rgba(6,9,22,.8);border-radius:22px;white-space:nowrap}.lab{right:auto;left:50%;transform:translateX(-50%);top:auto;bottom:calc(100% + 2px);text-align:center}.paper{padding:32px 26px 34px}}
-@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;transition-delay:0s!important;animation-duration:.01s!important}}
+
 .nogl,.nogl body{overflow:auto;height:auto}.nogl #stage{position:static;height:auto}.nogl .panel{position:static;visibility:visible;width:auto;mask:none;-webkit-mask:none}.nogl .r{opacity:1;filter:none;transform:none}.nogl #letter{position:static;visibility:visible;opacity:1}.nogl #nav,.nogl #back,.nogl #snd,.nogl #x,.nogl #objs,.nogl #hint{display:none}.nogl h1{position:static;height:200px}
 
 .paper .cr{margin:22px 0 0;font-size:12px;line-height:1.6;color:#6b6350}.paper .cr a{color:inherit}
@@ -695,7 +695,7 @@ const ASSET=JSON.parse($('#assets').textContent),SPR=JSON.parse($('#sprites').te
 const MODS=['site','install','robots','all','cart','contact'],SITE='https://liuxiang-hub.github.io/strikergy-show/';
 /* 旧网址里的栏目名对到新的 */
 const norm=h=>{h=({videos:'all',tech:'install',about:'planet',honors:'planet',site:'planet'})[h]||h;return h==='planet'||h==='space'||MODS.includes(h)?h:'space'};
-const still=matchMedia('(prefers-reduced-motion:reduce)').matches,V=SK.view,html=document.documentElement;
+const still=/[?&]still\b/.test(location.search),V=SK.view,html=document.documentElement;
 const btn=$('#btn'),hint=$('#hint'),nav=$('#nav'),bar=$('#nav i'),objs=$('#objs'),letter=$('#letter');
 /* ---------- 补间：全部由主循环推进 ---------- */
 let clock=0;const tw=new Map();
@@ -909,13 +909,13 @@ function vol(v,then){clearInterval(fadeT);fadeT=setInterval(()=>{const d=v-bgm.v
 const sndUI=on=>{snd.textContent='声音：'+(on?'开':'关');snd.setAttribute('aria-pressed',on)};
 /* 音效：撞击两段跟着开场时间轴走（可从中间接上），镜头拉近拉远各一段；和音乐共用一个开关 */
 const FX={b:{},ctx:null,cur:null,lt:0,want:''},FXU=JSON.parse($('#sfx').textContent);
-{const oc=new OfflineAudioContext(2,1,44100);for(const k in FXU)fetch(FXU[k]).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b)).then(b=>FX.b[k]=b).catch(e=>console.warn('sfx',k,e))}
-const fxOn=()=>snd.getAttribute('aria-pressed')==='true'&&FX.ctx,low=()=>state==='space'&&SK.T<11.5?(SK.T<2.9?.22:.10):.8;
+{const oc=new OfflineAudioContext(2,1,44100);for(const k in FXU)fetch(FXU[k]).then(r=>r.arrayBuffer()).then(b=>oc.decodeAudioData(b)).then(b=>{FX.b[k]=b;const p=FX.pend;if(p&&p[0]===k)late()}).catch(e=>console.warn('sfx',k,e))}
+const fxOn=()=>FX.on&&FX.ctx,late=()=>{const p=FX.pend;if(!p)return;const d=(performance.now()-p[1])/1000;if(d>2){FX.pend=null;return}if(fx(p[0],d))FX.pend=null},low=()=>state==='space'&&SK.T<11.5?(SK.T<2.9?.22:.10):.8;
 function fxStop(d=.12){const c=FX.cur;if(!c)return;FX.cur=null;const t=FX.ctx.currentTime;c.g.gain.setValueAtTime(c.g.gain.value,t);c.g.gain.linearRampToValueAtTime(0,t+d);c.s.stop(t+d+.02)}
 function fx(k,off=0){if(!fxOn()||!FX.b[k]||off>=FX.b[k].duration)return false;fxStop(k==='hit'?.02:FX.cur&&FX.cur.k==='hit'?1.1:.25);const c=FX.ctx,s=c.createBufferSource(),g=c.createGain(),t=c.currentTime;s.buffer=FX.b[k];g.gain.setValueAtTime(off>.03?0:1,t);if(off>.03)g.gain.linearRampToValueAtTime(1,t+.08);s.connect(g).connect(c.destination);s.start(0,off);FX.cur={k,s,g};(FX.log??=[]).push([k,+off.toFixed(2)]);return true}
 function fxStep(){const T=SK.T,j=Math.abs(T-FX.lt)>.4,end=T>=SK.TEND;if(j&&(FX.want||FX.cur&&/fly|hit/.test(FX.cur.k))){FX.want='';if(FX.ctx&&FX.cur&&/fly|hit/.test(FX.cur.k))fxStop(.3)}FX.lt=T;if(!bgm.paused&&fxOn()&&FX.lv!==low())vol(FX.lv=low());
  if(state!=='space'||end){FX.want='';return}const k=T<2.9?'fly':'hit';if(FX.want!==k&&fx(k,T<2.9?T:T-2.9))FX.want=k;}
-function music(on){if(on){if(bgm.paused)bgm.volume=0;bgm.play().then(()=>{if(!FX.ctx)try{FX.ctx=new AudioContext()}catch{}FX.ctx&&FX.ctx.resume();sndUI(true);vol(FX.lv=low());if(FX.pend){const p=FX.pend;FX.pend=null;if(performance.now()-p[1]<400)fx(p[0],(performance.now()-p[1])/1000)}}).catch(()=>sndUI(false))}else{sndUI(false);FX.want='';if(FX.ctx)fxStop(.2);vol(0,()=>bgm.pause())}}
+function music(on){if(on){if(bgm.paused)bgm.volume=0;/* 用户点过就马上能出音效，不等背景音乐下载 */if(navigator.userActivation&&navigator.userActivation.hasBeenActive){if(!FX.ctx)try{FX.ctx=new AudioContext()}catch{}if(FX.ctx){FX.ctx.resume();FX.on=true;late()}}bgm.play().then(()=>{if(!FX.ctx)try{FX.ctx=new AudioContext()}catch{}FX.ctx&&FX.ctx.resume();FX.on=true;sndUI(true);vol(FX.lv=low());late()}).catch(()=>sndUI(false))}else{sndUI(false);FX.on=false;FX.pend=null;FX.want='';if(FX.ctx)fxStop(.2);vol(0,()=>bgm.pause())}}
 const zoomFx=k=>{if(still)return;if(!fx(k)&&want)FX.pend=[k,performance.now()]};
 snd.onclick=e=>{e.stopPropagation();want=snd.getAttribute('aria-pressed')!=='true';try{localStorage.setItem('skmusic',want?'1':'0')}catch{}music(want)};
 let unl=!want;const first=e=>{unl=true;if(e.target.closest&&e.target.closest('#snd')){off();return}off();if(want)music(true)},off=()=>{removeEventListener('click',first,true);removeEventListener('keydown',first,true)};
